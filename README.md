@@ -1,4 +1,4 @@
-# issuehunt-mcp
+# issuehunt-mcp-server
 
 A Model Context Protocol (MCP) server for the [IssueHunt](https://issuehunt.io) bug bounty platform.
 Enables LLMs like Claude to interact with IssueHunt to list organizations, programs, and vulnerability reports, as well as perform triage actions.
