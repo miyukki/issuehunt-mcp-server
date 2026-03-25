@@ -204,18 +204,28 @@ export class IssueHuntClient {
 
   async listReports(params: {
     orgId: string;
+    programId?: string;
     state?: ReportState;
-    severity?: ReportSeverity;
+    criticality?: ReportSeverity;
+    search?: string;
+    sort?: string;
+    after?: string;
+    before?: string;
     page?: number;
     perPage?: number;
   }): Promise<PaginatedResponse<Report>> {
-    const { orgId, state, severity, page = 1, perPage = 50 } = params;
+    const { orgId, programId, state, criticality, search, sort, after, before, page = 1, perPage = 50 } = params;
     const res = await this.http.get<PaginatedResponse<Report>>('/reports', {
       params: {
         organization: orgId,
         view: 'org',
+        ...(programId ? { program: programId } : {}),
         ...(state ? { state } : {}),
-        ...(severity ? { severity } : {}),
+        ...(criticality ? { criticality } : {}),
+        ...(search ? { s: search } : {}),
+        ...(sort ? { sort } : {}),
+        ...(after ? { after } : {}),
+        ...(before ? { before } : {}),
         page,
         perPage,
       },

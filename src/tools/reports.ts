@@ -45,9 +45,10 @@ export const getReportTools = () => [
   {
     name: 'list_reports',
     description:
-      'List vulnerability reports for an organization. Filter by state and/or severity. ' +
+      'List vulnerability reports for an organization. Supports rich filtering by state, criticality, program, free-text search, date range, and sorting. ' +
       'States: new, triaged, resolved, not_applicable, duplicate, out_of_scope, informational, not_reproducible, unresolved. ' +
-      'Severities: informational, low, medium, high, critical.',
+      'Criticality: informational, low, medium, high, critical. ' +
+      'Sort options: comment (by latest comment).',
     inputSchema: {
       type: 'object' as const,
       properties: {
@@ -55,15 +56,35 @@ export const getReportTools = () => [
           type: 'string',
           description: 'The organization UUID. If omitted, uses ISSUEHUNT_DEFAULT_ORG_ID.',
         },
+        programId: {
+          type: 'string',
+          description: 'Filter by program UUID.',
+        },
         state: {
           type: 'string',
           enum: VALID_STATES,
           description: 'Filter by report state.',
         },
-        severity: {
+        criticality: {
           type: 'string',
           enum: VALID_SEVERITIES,
-          description: 'Filter by severity level.',
+          description: 'Filter by criticality (severity) level.',
+        },
+        search: {
+          type: 'string',
+          description: 'Free-text search query to filter reports by title or content.',
+        },
+        sort: {
+          type: 'string',
+          description: 'Sort field. Use "comment" to sort by latest comment date.',
+        },
+        after: {
+          type: 'string',
+          description: 'Filter to reports submitted after this ISO8601 datetime (e.g. 2025-01-01T00:00:00Z).',
+        },
+        before: {
+          type: 'string',
+          description: 'Filter to reports submitted before this ISO8601 datetime (e.g. 2025-12-31T23:59:59Z).',
         },
         page: {
           type: 'number',
@@ -81,8 +102,13 @@ export const getReportTools = () => [
         const parsed = z
           .object({
             orgId: z.string().uuid().optional(),
+            programId: z.string().uuid().optional(),
             state: z.enum(VALID_STATES as [ReportState, ...ReportState[]]).optional(),
-            severity: z.enum(VALID_SEVERITIES as [ReportSeverity, ...ReportSeverity[]]).optional(),
+            criticality: z.enum(VALID_SEVERITIES as [ReportSeverity, ...ReportSeverity[]]).optional(),
+            search: z.string().optional(),
+            sort: z.string().optional(),
+            after: z.string().optional(),
+            before: z.string().optional(),
             page: z.number().int().positive().optional(),
             perPage: z.number().int().positive().max(100).optional(),
           })
@@ -91,8 +117,13 @@ export const getReportTools = () => [
         const orgId = resolveOrgId(parsed.orgId);
         const result = await issueHuntClient.listReports({
           orgId,
+          programId: parsed.programId,
           state: parsed.state,
-          severity: parsed.severity,
+          criticality: parsed.criticality,
+          search: parsed.search,
+          sort: parsed.sort,
+          after: parsed.after,
+          before: parsed.before,
           page: parsed.page,
           perPage: parsed.perPage,
         });
