@@ -6,6 +6,7 @@ import {
   formatReportList,
   formatActivities,
   formatNotes,
+  formatDisclosure,
 } from '../utils/formatters.js';
 import { handleToolError } from '../utils/errors.js';
 import type { ReportState, ReportSeverity } from '../client/types.js';
@@ -304,6 +305,34 @@ export const getReportTools = () => [
           note.content,
         ].join('\n');
         return { content: [{ type: 'text' as const, text }] };
+      } catch (error) {
+        handleToolError(error);
+      }
+    },
+  },
+
+  {
+    name: 'get_report_disclosure',
+    description:
+      'Get disclosure status for a vulnerability report. Shows whether the report has been publicly disclosed and any pending disclosure requests from the researcher.',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        reportId: {
+          type: 'string',
+          description: 'The report UUID.',
+        },
+      },
+      required: ['reportId'],
+    },
+    handler: async (args: Record<string, unknown>) => {
+      try {
+        const { reportId } = z.object({ reportId: z.string().uuid() }).parse(args);
+        const [disclosure, request] = await Promise.all([
+          issueHuntClient.getReportDisclosure(reportId),
+          issueHuntClient.getReportDisclosureRequest(reportId),
+        ]);
+        return { content: [{ type: 'text' as const, text: formatDisclosure(disclosure, request) }] };
       } catch (error) {
         handleToolError(error);
       }

@@ -3,6 +3,7 @@ import { getOrganizationTools } from './organizations.js';
 import { getProgramTools } from './programs.js';
 import { getReportTools } from './reports.js';
 import { getMessageTools } from './messages.js';
+import { getTriageTools } from './triage.js';
 
 export interface ToolDefinition {
   name: string;
@@ -24,7 +25,8 @@ export function getAllTools(): ToolDefinition[] {
     ...getProgramTools(),
     ...getReportTools(),
     ...getMessageTools(),
+    ...getTriageTools(),
   ] as ToolDefinition[];
 }
 
-export { getUserTools, getOrganizationTools, getProgramTools, getReportTools, getMessageTools };
+export { getUserTools, getOrganizationTools, getProgramTools, getReportTools, getMessageTools, getTriageTools };

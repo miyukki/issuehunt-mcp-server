@@ -8,14 +8,25 @@ import type {
   Organization,
   OrgStats,
   OrgMembership,
+  OrgInvite,
+  OrgRole,
   Program,
   TriageProgram,
+  ProgramActivity,
+  ProgramDisclosure,
+  HallOfFameEntry,
   Report,
+  Disclosure,
+  DisclosureRequest,
   Message,
   Note,
   Activity,
   ReportState,
   ReportSeverity,
+  TriageReport,
+  TriageAction,
+  TriageStats,
+  TriageSummary,
 } from './types.js';
 
 export class IssueHuntClient {
@@ -94,6 +105,22 @@ export class IssueHuntClient {
     return res.data;
   }
 
+  async listOrgInvites(orgId: string, perPage = 100): Promise<PaginatedResponse<OrgInvite>> {
+    const res = await this.http.get<PaginatedResponse<OrgInvite>>(
+      `/organizations/${orgId}/invites`,
+      { params: { perPage } }
+    );
+    return res.data;
+  }
+
+  async listOrgRoles(orgId: string, perPage = 200): Promise<PaginatedResponse<OrgRole>> {
+    const res = await this.http.get<PaginatedResponse<OrgRole>>(
+      `/organizations/${orgId}/roles`,
+      { params: { perPage } }
+    );
+    return res.data;
+  }
+
   // ---- Programs ----
 
   async listPrograms(orgId: string): Promise<PaginatedResponse<Program>> {
@@ -108,6 +135,69 @@ export class IssueHuntClient {
       params: orgId ? { organization: orgId } : {},
     });
     return res.data;
+  }
+
+  async listProgramActivities(programId: string, perPage = 100): Promise<PaginatedResponse<ProgramActivity>> {
+    const res = await this.http.get<PaginatedResponse<ProgramActivity>>(
+      `/programs/${programId}/activities`,
+      { params: { perPage } }
+    );
+    return res.data;
+  }
+
+  async getProgramHof(programId: string): Promise<PaginatedResponse<HallOfFameEntry>> {
+    const res = await this.http.get<PaginatedResponse<HallOfFameEntry>>(
+      `/programs/${programId}/hof`
+    );
+    return res.data;
+  }
+
+  async listProgramDisclosures(programId: string, page = 1, perPage = 20): Promise<PaginatedResponse<ProgramDisclosure>> {
+    const res = await this.http.get<PaginatedResponse<ProgramDisclosure>>(
+      `/programs/${programId}/disclosures`,
+      { params: { page, perPage } }
+    );
+    return res.data;
+  }
+
+  async listTriageReports(programId: string, params: {
+    action?: TriageAction;
+    orderBy?: 'lastActionAt' | 'lastMessageAt';
+    order?: 'asc' | 'desc';
+    lastActionBefore?: string;
+    page?: number;
+    perPage?: number;
+  } = {}): Promise<PaginatedResponse<TriageReport>> {
+    const { action, orderBy, order, lastActionBefore, page = 1, perPage = 100 } = params;
+    const res = await this.http.get<PaginatedResponse<TriageReport>>(
+      `/triage/${programId}/reports`,
+      {
+        params: {
+          page,
+          perPage,
+          ...(action ? { action } : {}),
+          ...(orderBy ? { orderBy } : {}),
+          ...(order ? { order } : {}),
+          ...(lastActionBefore ? { lastActionBefore } : {}),
+        },
+      }
+    );
+    return res.data;
+  }
+
+  async getTriageStats(programId: string, rangeStart: string, rangeEnd: string): Promise<TriageStats> {
+    const res = await this.http.get<SingleResponse<TriageStats>>(
+      `/triage/${programId}/stats`,
+      { params: { range: [rangeStart, rangeEnd] } }
+    );
+    return res.data.data;
+  }
+
+  async getTriageSummary(programId: string): Promise<TriageSummary> {
+    const res = await this.http.get<SingleResponse<TriageSummary>>(
+      `/triage/${programId}/summary`
+    );
+    return res.data.data;
   }
 
   // ---- Reports ----
@@ -156,6 +246,28 @@ export class IssueHuntClient {
     return res.data;
   }
 
+  async getReportDisclosure(reportId: string): Promise<Disclosure | null> {
+    try {
+      const res = await this.http.get<SingleResponse<Disclosure>>(
+        `/reports/${reportId}/disclosure`
+      );
+      return res.data.data;
+    } catch {
+      return null;
+    }
+  }
+
+  async getReportDisclosureRequest(reportId: string): Promise<DisclosureRequest | null> {
+    try {
+      const res = await this.http.get<SingleResponse<DisclosureRequest>>(
+        `/reports/${reportId}/disclosure-request`
+      );
+      return res.data.data;
+    } catch {
+      return null;
+    }
+  }
+
   // ---- Messages ----
 
   async getReportMessages(reportId: string, perPage = 300): Promise<PaginatedResponse<Message>> {
@@ -189,6 +301,14 @@ export class IssueHuntClient {
       report: reportId,
       content,
     });
+    return res.data.data;
+  }
+
+  async editMessage(messageId: string, content: string): Promise<Message> {
+    const res = await this.http.put<SingleResponse<Message>>(
+      `/messages/${messageId}`,
+      { content }
+    );
     return res.data.data;
   }
 

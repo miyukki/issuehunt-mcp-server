@@ -30,6 +30,49 @@ export const getMessageTools = () => [
   },
 
   {
+    name: 'edit_message',
+    description:
+      'Edit an existing message in a vulnerability report thread. Use this to correct mistakes in a previously sent message.',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        messageId: {
+          type: 'string',
+          description: 'The message UUID to edit.',
+        },
+        content: {
+          type: 'string',
+          description: 'The new message content. Supports Markdown formatting.',
+        },
+      },
+      required: ['messageId', 'content'],
+    },
+    handler: async (args: Record<string, unknown>) => {
+      try {
+        const { messageId, content } = z
+          .object({
+            messageId: z.string().uuid(),
+            content: z.string().min(1),
+          })
+          .parse(args);
+        const message = await issueHuntClient.editMessage(messageId, content);
+        const text = [
+          `# Message Updated`,
+          `- **Message ID:** ${message.id}`,
+          `- **Sent By:** ${message.sender.displayName}`,
+          `- **Affiliation:** ${message.affiliation}`,
+          '',
+          '## Updated Content',
+          message.content,
+        ].join('\n');
+        return { content: [{ type: 'text' as const, text }] };
+      } catch (error) {
+        handleToolError(error);
+      }
+    },
+  },
+
+  {
     name: 'post_message',
     description:
       'Send a message to a researcher in a vulnerability report thread. The message will be visible to both the researcher and all organization members with access to the report. Use this to request additional information, provide status updates, or communicate triage decisions.',

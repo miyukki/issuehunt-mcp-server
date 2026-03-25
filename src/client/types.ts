@@ -231,3 +231,97 @@ export type ReportSeverity =
   | 'medium'
   | 'high'
   | 'critical';
+
+export interface OrgInvite {
+  id: string;
+  email: string;
+  roles: Array<{ id: string; name: string }>;
+  createdAt: string;
+  expiresAt?: string;
+}
+
+export interface OrgRole {
+  id: string;
+  name: string;
+  description?: string;
+}
+
+export interface Disclosure {
+  id: string;
+  report: string;
+  status: string;
+  requestedAt?: string;
+  approvedAt?: string;
+  disclosedAt?: string;
+  requestedBy?: { id: string; displayName: string };
+}
+
+export interface DisclosureRequest {
+  id: string;
+  report: string;
+  status: string;
+  requestedAt: string;
+  requestedBy?: { id: string; displayName: string };
+}
+
+export interface ProgramDisclosure {
+  id: string;
+  report: {
+    id: string;
+    title: string;
+    number: string;
+  };
+  status: string;
+  disclosedAt?: string;
+}
+
+export interface ProgramActivity {
+  id: string;
+  event: string;
+  info: unknown;
+  date: string;
+  user?: { id: string; displayName: string; uniqueName: string };
+  report?: { id: string; title: string };
+}
+
+export interface HallOfFameEntry {
+  rank: number;
+  user: {
+    id: string;
+    displayName: string;
+    uniqueName: string;
+  };
+  reportsCount: number;
+  rewardsAmount?: string;
+}
+
+export type TriageAction =
+  | 'triage'
+  | 'appraise'
+  | 'certify'
+  | 'reevaluate'
+  | 'remediate'
+  | 'suspend'
+  | 'review.informative'
+  | 'review.resolved';
+
+export interface TriageReport {
+  id: string;
+  seen: boolean;
+  assessment: ReportAssessment;
+  metadata: ReportMetadata;
+  sender: ReportSender;
+  program: ReportProgram;
+  messages: ReportMessages;
+  disclosed: boolean;
+  lastActionAt?: string;
+  lastMessageAt?: string;
+}
+
+export interface TriageStats {
+  [key: string]: unknown;
+}
+
+export interface TriageSummary {
+  [key: string]: unknown;
+}

@@ -3,9 +3,19 @@ import type {
   Organization,
   OrgStats,
   OrgMembership,
+  OrgInvite,
+  OrgRole,
   Program,
   TriageProgram,
+  ProgramActivity,
+  ProgramDisclosure,
+  HallOfFameEntry,
   Report,
+  TriageReport,
+  TriageStats,
+  TriageSummary,
+  Disclosure,
+  DisclosureRequest,
   Message,
   Note,
   Activity,
@@ -239,6 +249,118 @@ export function formatNotes(notes: Note[]): string {
     lines.push(`---\n**${n.author?.displayName || 'Unknown'}** — ${ts}\n`);
     lines.push(n.content);
     lines.push('');
+  }
+  return lines.join('\n');
+}
+
+export function formatOrgInvites(invites: OrgInvite[]): string {
+  if (invites.length === 0) return 'No pending invites.';
+  const lines = [`# Pending Invites (${invites.length})`, ''];
+  for (const inv of invites) {
+    const roles = inv.roles.map((r) => r.name).join(', ');
+    const expires = inv.expiresAt ? ` — Expires: ${new Date(inv.expiresAt).toLocaleDateString()}` : '';
+    lines.push(`- **${inv.email}** — Roles: ${roles} — Invited: ${new Date(inv.createdAt).toLocaleDateString()}${expires}`);
+  }
+  return lines.join('\n');
+}
+
+export function formatOrgRoles(roles: OrgRole[]): string {
+  if (roles.length === 0) return 'No roles found.';
+  const lines = [`# Organization Roles (${roles.length})`, ''];
+  for (const r of roles) {
+    lines.push(`- **${r.name}** (ID: \`${r.id}\`)${r.description ? ` — ${r.description}` : ''}`);
+  }
+  return lines.join('\n');
+}
+
+export function formatProgramActivities(activities: ProgramActivity[]): string {
+  if (activities.length === 0) return 'No activities found.';
+  const lines = [`# Program Activities (${activities.length})`, ''];
+  for (const a of activities) {
+    const ts = new Date(a.date).toLocaleString();
+    const user = a.user ? `${a.user.displayName}` : 'System';
+    const report = a.report ? ` on "${a.report.title}"` : '';
+    lines.push(`- **${a.event}** by ${user}${report} — ${ts}`);
+  }
+  return lines.join('\n');
+}
+
+export function formatProgramDisclosures(disclosures: ProgramDisclosure[]): string {
+  if (disclosures.length === 0) return 'No disclosures found.';
+  const lines = [`# Program Disclosures (${disclosures.length})`, ''];
+  for (const d of disclosures) {
+    const disclosed = d.disclosedAt ? ` — Disclosed: ${new Date(d.disclosedAt).toLocaleDateString()}` : '';
+    lines.push(`- **#${d.report.number}** ${d.report.title} — Status: \`${d.status}\`${disclosed} — ID: \`${d.id}\``);
+  }
+  return lines.join('\n');
+}
+
+export function formatHallOfFame(entries: HallOfFameEntry[]): string {
+  if (entries.length === 0) return 'No hall of fame entries found.';
+  const lines = [`# Hall of Fame (${entries.length})`, ''];
+  for (const e of entries) {
+    const reward = e.rewardsAmount ? ` — Rewards: ¥${Number(e.rewardsAmount).toLocaleString()}` : '';
+    lines.push(`${e.rank}. **${e.user.displayName}** (@${e.user.uniqueName}) — ${e.reportsCount} reports${reward}`);
+  }
+  return lines.join('\n');
+}
+
+export function formatDisclosure(disclosure: Disclosure | null, request: DisclosureRequest | null): string {
+  if (!disclosure && !request) return 'No disclosure information found for this report.';
+  const lines: string[] = ['# Disclosure Information'];
+  if (disclosure) {
+    lines.push('');
+    lines.push('## Disclosure');
+    lines.push(`- **Status:** ${disclosure.status}`);
+    if (disclosure.requestedAt) lines.push(`- **Requested At:** ${new Date(disclosure.requestedAt).toLocaleString()}`);
+    if (disclosure.approvedAt) lines.push(`- **Approved At:** ${new Date(disclosure.approvedAt).toLocaleString()}`);
+    if (disclosure.disclosedAt) lines.push(`- **Disclosed At:** ${new Date(disclosure.disclosedAt).toLocaleString()}`);
+    if (disclosure.requestedBy) lines.push(`- **Requested By:** ${disclosure.requestedBy.displayName}`);
+  }
+  if (request) {
+    lines.push('');
+    lines.push('## Disclosure Request');
+    lines.push(`- **Status:** ${request.status}`);
+    lines.push(`- **Requested At:** ${new Date(request.requestedAt).toLocaleString()}`);
+    if (request.requestedBy) lines.push(`- **Requested By:** ${request.requestedBy.displayName}`);
+  }
+  return lines.join('\n');
+}
+
+export function formatTriageReports(reports: TriageReport[]): string {
+  if (reports.length === 0) return 'No triage reports found.';
+  const lines = [`# Triage Reports (${reports.length})`, ''];
+  for (const r of reports) {
+    const meta = r.metadata;
+    const seenMark = r.seen ? '' : ' [UNSEEN]';
+    lines.push(`- **#${meta.number}** — ${meta.title}${seenMark}`);
+    lines.push(`  State: \`${meta.state}\` | Severity: \`${r.assessment.severity}\` | By: ${r.sender.displayName}`);
+    lines.push(`  ID: \`${r.id}\` | Sent: ${new Date(meta.sentAt).toLocaleString()}`);
+    if (r.lastActionAt) lines.push(`  Last Action: ${new Date(r.lastActionAt).toLocaleString()}`);
+    lines.push('');
+  }
+  return lines.join('\n').trimEnd();
+}
+
+export function formatTriageStats(stats: TriageStats): string {
+  const lines = ['# Triage Statistics', ''];
+  for (const [key, value] of Object.entries(stats)) {
+    lines.push(`- **${key}:** ${JSON.stringify(value)}`);
+  }
+  return lines.join('\n');
+}
+
+export function formatTriageSummary(summary: TriageSummary): string {
+  const lines = ['# Triage Summary', ''];
+  for (const [key, value] of Object.entries(summary)) {
+    if (typeof value === 'object' && value !== null) {
+      lines.push(`**${key}:**`);
+      for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+        lines.push(`  - ${k}: ${v}`);
+      }
+    } else {
+      lines.push(`- **${key}:** ${value}`);
+    }
   }
   return lines.join('\n');
 }

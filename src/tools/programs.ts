@@ -1,7 +1,13 @@
 import { z } from 'zod';
 import { issueHuntClient } from '../client/issuehunt.js';
 import { config } from '../config.js';
-import { formatProgram, formatProgramList } from '../utils/formatters.js';
+import {
+  formatProgram,
+  formatProgramList,
+  formatProgramActivities,
+  formatProgramDisclosures,
+  formatHallOfFame,
+} from '../utils/formatters.js';
 import { handleToolError } from '../utils/errors.js';
 
 function resolveOrgId(orgId?: string): string {
@@ -108,6 +114,93 @@ export const getProgramTools = () => [
         const orgId = resolveOrgId(rawOrgId);
         const result = await issueHuntClient.listTriagePrograms(orgId);
         return { content: [{ type: 'text' as const, text: formatProgramList(result.data) }] };
+      } catch (error) {
+        handleToolError(error);
+      }
+    },
+  },
+
+  {
+    name: 'list_program_activities',
+    description:
+      'List recent activities for a specific bug bounty program. Includes report submissions, state changes, and reward events.',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        programId: {
+          type: 'string',
+          description: 'The program UUID.',
+        },
+      },
+      required: ['programId'],
+    },
+    handler: async (args: Record<string, unknown>) => {
+      try {
+        const { programId } = z.object({ programId: z.string().uuid() }).parse(args);
+        const result = await issueHuntClient.listProgramActivities(programId);
+        return { content: [{ type: 'text' as const, text: formatProgramActivities(result.data) }] };
+      } catch (error) {
+        handleToolError(error);
+      }
+    },
+  },
+
+  {
+    name: 'get_program_hall_of_fame',
+    description:
+      'Get the hall of fame for a bug bounty program. Returns top researchers ranked by report count and rewards.',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        programId: {
+          type: 'string',
+          description: 'The program UUID.',
+        },
+      },
+      required: ['programId'],
+    },
+    handler: async (args: Record<string, unknown>) => {
+      try {
+        const { programId } = z.object({ programId: z.string().uuid() }).parse(args);
+        const result = await issueHuntClient.getProgramHof(programId);
+        return { content: [{ type: 'text' as const, text: formatHallOfFame(result.data) }] };
+      } catch (error) {
+        handleToolError(error);
+      }
+    },
+  },
+
+  {
+    name: 'list_program_disclosures',
+    description:
+      'List public disclosures for a bug bounty program. Returns disclosed vulnerability reports with their status.',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        programId: {
+          type: 'string',
+          description: 'The program UUID.',
+        },
+        page: {
+          type: 'number',
+          description: 'Page number (default: 1).',
+        },
+        perPage: {
+          type: 'number',
+          description: 'Results per page (default: 20).',
+        },
+      },
+      required: ['programId'],
+    },
+    handler: async (args: Record<string, unknown>) => {
+      try {
+        const { programId, page, perPage } = z.object({
+          programId: z.string().uuid(),
+          page: z.number().int().positive().optional(),
+          perPage: z.number().int().positive().max(100).optional(),
+        }).parse(args);
+        const result = await issueHuntClient.listProgramDisclosures(programId, page, perPage);
+        return { content: [{ type: 'text' as const, text: formatProgramDisclosures(result.data) }] };
       } catch (error) {
         handleToolError(error);
       }

@@ -7,6 +7,8 @@ import {
   formatMembership,
   formatMemberList,
   formatActivities,
+  formatOrgInvites,
+  formatOrgRoles,
 } from '../utils/formatters.js';
 import { handleToolError } from '../utils/errors.js';
 
@@ -184,6 +186,58 @@ export const getOrganizationTools = () => [
         const orgId = resolveOrgId(rawOrgId);
         const result = await issueHuntClient.listOrgActivities(orgId);
         return { content: [{ type: 'text' as const, text: formatActivities(result.data) }] };
+      } catch (error) {
+        handleToolError(error);
+      }
+    },
+  },
+
+  {
+    name: 'list_org_invites',
+    description:
+      'List pending membership invitations for an organization. Shows invitee email, assigned roles, and expiration dates.',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        orgId: {
+          type: 'string',
+          description: OrgIdSchema.description,
+        },
+      },
+      required: [],
+    },
+    handler: async (args: Record<string, unknown>) => {
+      try {
+        const { orgId: rawOrgId } = z.object({ orgId: OrgIdSchema.optional() }).parse(args);
+        const orgId = resolveOrgId(rawOrgId);
+        const result = await issueHuntClient.listOrgInvites(orgId);
+        return { content: [{ type: 'text' as const, text: formatOrgInvites(result.data) }] };
+      } catch (error) {
+        handleToolError(error);
+      }
+    },
+  },
+
+  {
+    name: 'list_org_roles',
+    description:
+      'List available roles in an organization (e.g., member, admin). Useful for understanding role names before inviting new members.',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        orgId: {
+          type: 'string',
+          description: OrgIdSchema.description,
+        },
+      },
+      required: [],
+    },
+    handler: async (args: Record<string, unknown>) => {
+      try {
+        const { orgId: rawOrgId } = z.object({ orgId: OrgIdSchema.optional() }).parse(args);
+        const orgId = resolveOrgId(rawOrgId);
+        const result = await issueHuntClient.listOrgRoles(orgId);
+        return { content: [{ type: 'text' as const, text: formatOrgRoles(result.data) }] };
       } catch (error) {
         handleToolError(error);
       }
