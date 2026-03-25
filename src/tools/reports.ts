@@ -1,0 +1,312 @@
+import { z } from 'zod';
+import { issueHuntClient } from '../client/issuehunt.js';
+import { config } from '../config.js';
+import {
+  formatReport,
+  formatReportList,
+  formatActivities,
+  formatNotes,
+} from '../utils/formatters.js';
+import { handleToolError } from '../utils/errors.js';
+import type { ReportState, ReportSeverity } from '../client/types.js';
+
+function resolveOrgId(orgId?: string): string {
+  const id = orgId || config.defaultOrgId;
+  if (!id) {
+    throw new Error(
+      'Organization ID is required. Provide it as a parameter or set ISSUEHUNT_DEFAULT_ORG_ID in your environment.'
+    );
+  }
+  return id;
+}
+
+const VALID_STATES: ReportState[] = [
+  'new',
+  'triaged',
+  'resolved',
+  'not_applicable',
+  'duplicate',
+  'out_of_scope',
+  'informational',
+  'not_reproducible',
+  'unresolved',
+];
+
+const VALID_SEVERITIES: ReportSeverity[] = [
+  'informational',
+  'low',
+  'medium',
+  'high',
+  'critical',
+];
+
+export const getReportTools = () => [
+  {
+    name: 'list_reports',
+    description:
+      'List vulnerability reports for an organization. Filter by state and/or severity. ' +
+      'States: new, triaged, resolved, not_applicable, duplicate, out_of_scope, informational, not_reproducible, unresolved. ' +
+      'Severities: informational, low, medium, high, critical.',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        orgId: {
+          type: 'string',
+          description: 'The organization UUID. If omitted, uses ISSUEHUNT_DEFAULT_ORG_ID.',
+        },
+        state: {
+          type: 'string',
+          enum: VALID_STATES,
+          description: 'Filter by report state.',
+        },
+        severity: {
+          type: 'string',
+          enum: VALID_SEVERITIES,
+          description: 'Filter by severity level.',
+        },
+        page: {
+          type: 'number',
+          description: 'Page number (default: 1).',
+        },
+        perPage: {
+          type: 'number',
+          description: 'Number of reports per page (default: 50, max: 100).',
+        },
+      },
+      required: [],
+    },
+    handler: async (args: Record<string, unknown>) => {
+      try {
+        const parsed = z
+          .object({
+            orgId: z.string().uuid().optional(),
+            state: z.enum(VALID_STATES as [ReportState, ...ReportState[]]).optional(),
+            severity: z.enum(VALID_SEVERITIES as [ReportSeverity, ...ReportSeverity[]]).optional(),
+            page: z.number().int().positive().optional(),
+            perPage: z.number().int().positive().max(100).optional(),
+          })
+          .parse(args);
+
+        const orgId = resolveOrgId(parsed.orgId);
+        const result = await issueHuntClient.listReports({
+          orgId,
+          state: parsed.state,
+          severity: parsed.severity,
+          page: parsed.page,
+          perPage: parsed.perPage,
+        });
+
+        const headerLine = `Showing page ${result.page} of ${Math.ceil(result.total / result.perPage)} (${result.total} total reports)`;
+        const text = `${headerLine}\n\n${formatReportList(result.data)}`;
+        return { content: [{ type: 'text' as const, text }] };
+      } catch (error) {
+        handleToolError(error);
+      }
+    },
+  },
+
+  {
+    name: 'get_report',
+    description:
+      'Get detailed information about a specific vulnerability report, including metadata, scope, assessment, and the initial report content.',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        reportId: {
+          type: 'string',
+          description: 'The report UUID to fetch.',
+        },
+      },
+      required: ['reportId'],
+    },
+    handler: async (args: Record<string, unknown>) => {
+      try {
+        const { reportId } = z.object({ reportId: z.string().uuid() }).parse(args);
+        const report = await issueHuntClient.getReport(reportId);
+        return { content: [{ type: 'text' as const, text: formatReport(report) }] };
+      } catch (error) {
+        handleToolError(error);
+      }
+    },
+  },
+
+  {
+    name: 'get_report_activities',
+    description:
+      'Get the activity timeline for a specific report. Activities include state changes, reward events, and other significant actions.',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        reportId: {
+          type: 'string',
+          description: 'The report UUID.',
+        },
+      },
+      required: ['reportId'],
+    },
+    handler: async (args: Record<string, unknown>) => {
+      try {
+        const { reportId } = z.object({ reportId: z.string().uuid() }).parse(args);
+        const result = await issueHuntClient.getReportActivities(reportId);
+        return { content: [{ type: 'text' as const, text: formatActivities(result.data) }] };
+      } catch (error) {
+        handleToolError(error);
+      }
+    },
+  },
+
+  {
+    name: 'get_report_notes',
+    description:
+      'Get internal notes for a specific report. Notes are visible only to organization members, not to the researcher.',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        reportId: {
+          type: 'string',
+          description: 'The report UUID.',
+        },
+      },
+      required: ['reportId'],
+    },
+    handler: async (args: Record<string, unknown>) => {
+      try {
+        const { reportId } = z.object({ reportId: z.string().uuid() }).parse(args);
+        const result = await issueHuntClient.getReportNotes(reportId);
+        return { content: [{ type: 'text' as const, text: formatNotes(result.data) }] };
+      } catch (error) {
+        handleToolError(error);
+      }
+    },
+  },
+
+  {
+    name: 'update_report_state',
+    description:
+      'Update the state of a vulnerability report. ' +
+      'Valid states: new (initial state), triaged (accepted for investigation), resolved (fix deployed), ' +
+      'not_applicable (not a valid vulnerability), duplicate (already reported), ' +
+      'out_of_scope (outside program scope), informational (no security impact), ' +
+      'not_reproducible (cannot reproduce), unresolved (acknowledged but not yet fixed).',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        reportId: {
+          type: 'string',
+          description: 'The report UUID to update.',
+        },
+        state: {
+          type: 'string',
+          enum: VALID_STATES,
+          description: 'The new state for the report.',
+        },
+      },
+      required: ['reportId', 'state'],
+    },
+    handler: async (args: Record<string, unknown>) => {
+      try {
+        const { reportId, state } = z
+          .object({
+            reportId: z.string().uuid(),
+            state: z.enum(VALID_STATES as [ReportState, ...ReportState[]]),
+          })
+          .parse(args);
+        const report = await issueHuntClient.updateReportState(reportId, state);
+        const text = [
+          `# Report State Updated`,
+          `- **Report:** #${report.metadata.number} — ${report.metadata.title}`,
+          `- **New State:** ${report.metadata.state}`,
+          `- **Severity:** ${report.assessment.severity}`,
+        ].join('\n');
+        return { content: [{ type: 'text' as const, text }] };
+      } catch (error) {
+        handleToolError(error);
+      }
+    },
+  },
+
+  {
+    name: 'update_report_severity',
+    description:
+      'Update the severity assessment of a vulnerability report. ' +
+      'Valid severities: informational, low, medium, high, critical.',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        reportId: {
+          type: 'string',
+          description: 'The report UUID to update.',
+        },
+        severity: {
+          type: 'string',
+          enum: VALID_SEVERITIES,
+          description: 'The new severity level for the report.',
+        },
+      },
+      required: ['reportId', 'severity'],
+    },
+    handler: async (args: Record<string, unknown>) => {
+      try {
+        const { reportId, severity } = z
+          .object({
+            reportId: z.string().uuid(),
+            severity: z.enum(VALID_SEVERITIES as [ReportSeverity, ...ReportSeverity[]]),
+          })
+          .parse(args);
+        const report = await issueHuntClient.updateReportSeverity(reportId, severity);
+        const text = [
+          `# Report Severity Updated`,
+          `- **Report:** #${report.metadata.number} — ${report.metadata.title}`,
+          `- **New Severity:** ${report.assessment.severity}`,
+          `- **State:** ${report.metadata.state}`,
+        ].join('\n');
+        return { content: [{ type: 'text' as const, text }] };
+      } catch (error) {
+        handleToolError(error);
+      }
+    },
+  },
+
+  {
+    name: 'add_internal_note',
+    description:
+      'Add an internal note to a vulnerability report. Internal notes are only visible to organization members and are not shown to the researcher. Use for triaging notes, internal discussions, or tracking investigation progress.',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        reportId: {
+          type: 'string',
+          description: 'The report UUID to add the note to.',
+        },
+        content: {
+          type: 'string',
+          description: 'The note content. Supports Markdown formatting.',
+        },
+      },
+      required: ['reportId', 'content'],
+    },
+    handler: async (args: Record<string, unknown>) => {
+      try {
+        const { reportId, content } = z
+          .object({
+            reportId: z.string().uuid(),
+            content: z.string().min(1),
+          })
+          .parse(args);
+        const note = await issueHuntClient.addInternalNote(reportId, content);
+        const text = [
+          `# Internal Note Added`,
+          `- **Report ID:** ${reportId}`,
+          `- **Note ID:** ${note.id}`,
+          `- **Created:** ${new Date(note.createdAt).toLocaleString()}`,
+          '',
+          '## Note Content',
+          note.content,
+        ].join('\n');
+        return { content: [{ type: 'text' as const, text }] };
+      } catch (error) {
+        handleToolError(error);
+      }
+    },
+  },
+];
