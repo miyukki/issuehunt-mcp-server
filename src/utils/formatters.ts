@@ -6,6 +6,7 @@ import type {
   OrgInvite,
   OrgRole,
   Program,
+  ProgramBalance,
   TriageProgram,
   ProgramActivity,
   ProgramDisclosure,
@@ -251,6 +252,17 @@ export function formatNotes(notes: Note[]): string {
     lines.push('');
   }
   return lines.join('\n');
+}
+
+export function formatProgramBalance(balance: ProgramBalance): string {
+  const fmt = (n: number) => `¥${n.toLocaleString()}`;
+  return [
+    `# Program Balance`,
+    `- **Budget:** ${fmt(balance.budget)}`,
+    `- **Spent:** ${fmt(balance.budgetSpent)}`,
+    `- **Remaining:** ${fmt(balance.amount)}`,
+    `- **Program ID:** ${balance.program}`,
+  ].join('\n');
 }
 
 export function formatOrgInvites(invites: OrgInvite[]): string {

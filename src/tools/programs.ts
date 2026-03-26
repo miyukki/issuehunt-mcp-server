@@ -6,6 +6,7 @@ import {
   formatProgramList,
   formatProgramActivities,
   formatProgramDisclosures,
+  formatProgramBalance,
   formatHallOfFame,
 } from '../utils/formatters.js';
 import { handleToolError } from '../utils/errors.js';
@@ -201,6 +202,31 @@ export const getProgramTools = () => [
         }).parse(args);
         const result = await issueHuntClient.listProgramDisclosures(programId, page, perPage);
         return { content: [{ type: 'text' as const, text: formatProgramDisclosures(result.data) }] };
+      } catch (error) {
+        handleToolError(error);
+      }
+    },
+  },
+
+  {
+    name: 'get_program_balance',
+    description:
+      'Get the budget and remaining balance for a bug bounty program. Use this before awarding a reward to check available funds.',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        programId: {
+          type: 'string',
+          description: 'The program UUID.',
+        },
+      },
+      required: ['programId'],
+    },
+    handler: async (args: Record<string, unknown>) => {
+      try {
+        const { programId } = z.object({ programId: z.string().uuid() }).parse(args);
+        const balance = await issueHuntClient.getProgramBalance(programId);
+        return { content: [{ type: 'text' as const, text: formatProgramBalance(balance) }] };
       } catch (error) {
         handleToolError(error);
       }

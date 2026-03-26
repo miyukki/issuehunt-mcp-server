@@ -11,11 +11,13 @@ import type {
   OrgInvite,
   OrgRole,
   Program,
+  ProgramBalance,
   TriageProgram,
   ProgramActivity,
   ProgramDisclosure,
   HallOfFameEntry,
   Report,
+  Reward,
   Disclosure,
   DisclosureRequest,
   Message,
@@ -150,6 +152,13 @@ export class IssueHuntClient {
       `/programs/${programId}/hof`
     );
     return res.data;
+  }
+
+  async getProgramBalance(programId: string): Promise<ProgramBalance> {
+    const res = await this.http.get<SingleResponse<ProgramBalance>>(
+      `/programs/${programId}/balance`
+    );
+    return res.data.data;
   }
 
   async listProgramDisclosures(programId: string, page = 1, perPage = 20): Promise<PaginatedResponse<ProgramDisclosure>> {
@@ -311,6 +320,14 @@ export class IssueHuntClient {
       report: reportId,
       content,
     });
+    return res.data.data;
+  }
+
+  async awardReward(reportId: string, amount: number, description: string): Promise<Reward> {
+    const res = await this.http.post<SingleResponse<Reward>>(
+      `/reports/${reportId}/rewards`,
+      { amount, description }
+    );
     return res.data.data;
   }
 

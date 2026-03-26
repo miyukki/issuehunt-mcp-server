@@ -232,6 +232,18 @@ export type ReportSeverity =
   | 'high'
   | 'critical';
 
+export interface ProgramBalance {
+  id: string;
+  budget: number;
+  budgetSpent: number;
+  amount: number;
+  program: string;
+}
+
+export interface Reward {
+  amount: number;
+}
+
 export interface OrgInvite {
   id: string;
   email: string;

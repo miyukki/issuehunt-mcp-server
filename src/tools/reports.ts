@@ -343,6 +343,53 @@ export const getReportTools = () => [
   },
 
   {
+    name: 'award_reward',
+    description:
+      'Award a monetary reward to a researcher for a vulnerability report. ' +
+      'Use get_program_balance first to verify sufficient funds are available. ' +
+      'The amount is in the smallest currency unit (e.g. 30000 = ¥30,000 in JPY).',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        reportId: {
+          type: 'string',
+          description: 'The report UUID to award the reward for.',
+        },
+        amount: {
+          type: 'number',
+          description: 'Reward amount in the smallest currency unit (e.g. 30000 = ¥30,000).',
+        },
+        description: {
+          type: 'string',
+          description: 'Optional description or reason for the reward.',
+        },
+      },
+      required: ['reportId', 'amount'],
+    },
+    handler: async (args: Record<string, unknown>) => {
+      try {
+        const { reportId, amount, description } = z
+          .object({
+            reportId: z.string().uuid(),
+            amount: z.number().int().positive(),
+            description: z.string().default(''),
+          })
+          .parse(args);
+        const reward = await issueHuntClient.awardReward(reportId, amount, description);
+        const text = [
+          `# Reward Awarded`,
+          `- **Report ID:** ${reportId}`,
+          `- **Amount:** ¥${reward.amount.toLocaleString()}`,
+          ...(description ? [`- **Description:** ${description}`] : []),
+        ].join('\n');
+        return { content: [{ type: 'text' as const, text }] };
+      } catch (error) {
+        handleToolError(error);
+      }
+    },
+  },
+
+  {
     name: 'get_report_disclosure',
     description:
       'Get disclosure status for a vulnerability report. Shows whether the report has been publicly disclosed and any pending disclosure requests from the researcher.',
