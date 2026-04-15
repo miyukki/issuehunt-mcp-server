@@ -150,7 +150,7 @@ Access data via resource URIs:
 | State | Description |
 |---|---|
 | `new` | Newly submitted, not yet reviewed |
-| `triaged` | Accepted and under investigation |
+| `checked` | Accepted and under investigation |
 | `resolved` | Fix deployed |
 | `not_applicable` | Not a valid vulnerability |
 | `duplicate` | Already reported |

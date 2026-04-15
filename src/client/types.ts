@@ -216,7 +216,7 @@ export interface Activity {
 
 export type ReportState =
   | 'new'
-  | 'triaged'
+  | 'checked'
   | 'resolved'
   | 'not_applicable'
   | 'duplicate'

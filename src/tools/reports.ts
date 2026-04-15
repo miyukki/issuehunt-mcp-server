@@ -23,7 +23,7 @@ function resolveOrgId(orgId?: string): string {
 
 const VALID_STATES: ReportState[] = [
   'new',
-  'triaged',
+  'checked',
   'resolved',
   'not_applicable',
   'duplicate',
@@ -46,7 +46,7 @@ export const getReportTools = () => [
     name: 'list_reports',
     description:
       'List vulnerability reports for an organization. Supports rich filtering by state, criticality, program, free-text search, date range, and sorting. ' +
-      'States: new, triaged, resolved, not_applicable, duplicate, out_of_scope, informational, not_reproducible, unresolved. ' +
+      'States: new, checked, resolved, not_applicable, duplicate, out_of_scope, informational, not_reproducible, unresolved. ' +
       'Criticality: informational, low, medium, high, critical. ' +
       'Sort options: comment (by latest comment).',
     inputSchema: {
@@ -216,7 +216,7 @@ export const getReportTools = () => [
     name: 'update_report_state',
     description:
       'Update the state of a vulnerability report. ' +
-      'Valid states: new (initial state), triaged (accepted for investigation), resolved (fix deployed), ' +
+      'Valid states: new (initial state), checked (accepted for investigation), resolved (fix deployed), ' +
       'not_applicable (not a valid vulnerability), duplicate (already reported), ' +
       'out_of_scope (outside program scope), informational (no security impact), ' +
       'not_reproducible (cannot reproduce), unresolved (acknowledged but not yet fixed).',
